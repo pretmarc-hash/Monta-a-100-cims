@@ -1,0 +1,69 @@
+name: Publicar app
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+    inputs:
+      reimportar:
+        description: 'Volver a descargar el catálogo de la FEEC'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Recuperar catálogo guardado
+        id: cat
+        if: ${{ !inputs.reimportar }}
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            public/data/cims.json
+            .cache
+          key: catalogo-feec-v1
+          restore-keys: catalogo-feec-v1-
+      - name: Importar catálogo de la FEEC
+        id: import
+        if: ${{ inputs.reimportar || hashFiles('public/data/cims.json') == '' }}
+        run: node scripts/import-feec.mjs
+      - name: Guardar catálogo para próximas publicaciones
+        if: ${{ steps.import.outcome == 'success' }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            public/data/cims.json
+            .cache
+          key: catalogo-feec-v1-${{ github.run_id }}
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
