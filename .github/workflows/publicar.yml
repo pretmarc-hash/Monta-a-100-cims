@@ -25,8 +25,14 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - name: Descomprimir app.zip
-        run: if [ -f app.zip ]; then unzip -o -q app.zip; fi
+      - name: Ordenar archivos
+        run: |
+          for f in *__*; do
+            [ -f "$f" ] || continue
+            dest="${f//__//}"
+            mkdir -p "$(dirname "$dest")"
+            mv "$f" "$dest"
+          done
       - uses: actions/setup-node@v4
         with:
           node-version: 22
