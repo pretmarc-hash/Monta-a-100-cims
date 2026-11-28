@@ -25,10 +25,11 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Descomprimir app.zip
+        run: if [ -f app.zip ]; then unzip -o -q app.zip; fi
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
       - name: Recuperar catálogo guardado
         id: cat
         if: ${{ !inputs.reimportar }}
